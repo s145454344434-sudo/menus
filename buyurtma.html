@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buyurtma</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center">
+
+<div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md">
+
+<h2 class="text-2xl font-bold text-center mb-6">Buyurtma Berish</h2>
+
+<form id="orderForm" class="space-y-4">
+
+<input type="text" id="name" placeholder="Ismingiz" class="w-full p-3 border rounded-lg">
+<input type="tel" id="phone" placeholder="Telefon" class="w-full p-3 border rounded-lg" value="931339616">
+
+<select id="food" class="w-full p-3 border rounded-lg">
+<option value="">Ovqat tanlang</option>
+<option value="Lavash">Lavash</option>
+<option value="Burger">Burger</option>
+<option value="Pizza">Pizza</option>
+</select>
+
+<input type="number" id="quantity" placeholder="Miqdor" min="1" class="w-full p-3 border rounded-lg">
+
+<textarea id="address" placeholder="Manzil" class="w-full p-3 border rounded-lg"></textarea>
+
+<select id="payment" class="w-full p-3 border rounded-lg">
+<option value="">To‘lov usuli</option>
+<option value="Naqd">Naqd</option>
+<option value="Karta">Karta</option>
+</select>
+
+<div id="cardInfo" class="hidden bg-gray-100 p-3 rounded-lg text-sm">
+💳 To‘lov uchun karta: <b>4023 0610 5553 9354</b><br>
+Ism: D/S<br>
+<button type="button" id="paidBtn" class="mt-2 bg-green-600 text-white p-2 rounded-lg w-full">
+To‘lov qilindi
+</button>
+</div>
+
+<button type="submit" class="w-full bg-blue-600 text-white p-3 rounded-lg hover:bg-blue-700">
+Buyurtma berish
+</button>
+
+<a href="tel:+998931339616" class="block mt-4 text-center bg-purple-600 text-white p-3 rounded-lg">
+📞 Telefon orqali buyurtma
+</a>
+
+</form>
+
+<!-- Admin panel -->
+<div id="adminPanel" class="fixed inset-0 bg-black bg-opacity-70 hidden items-center justify-center">
+<div class="bg-white p-6 rounded-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto">
+<h2 class="text-xl font-bold mb-4">Admin Panel</h2>
+<div id="ordersList" class="space-y-3"></div>
+<button onclick="closeAdmin()" class="mt-4 bg-red-500 text-white p-2 rounded-lg w-full">Yopish</button>
+</div>
+</div>
+
+<button onclick="adminLogin()" class="mt-4 w-full bg-black text-white p-2 rounded-lg">Admin Panel</button>
+
+<script>
+let cardBox = document.getElementById("cardInfo");
+let paymentSelect = document.getElementById("payment");
+let paidBtn = document.getElementById("paidBtn");
+let toPaid = false; // karta to‘lovi
+
+// manzilni avtomatik olish
+document.getElementById("address").value = localStorage.getItem("userAddress") || "";
+
+paymentSelect.addEventListener("change", function() {
+    if(this.value === "Karta"){
+        cardBox.classList.remove("hidden");
+    } else {
+        cardBox.classList.add("hidden");
+        toPaid = false;
+    }
+});
+
+paidBtn.addEventListener("click", function(){
+    toPaid = true;
+    alert("To‘lov amalga oshdi ✅");
+});
+
+document.getElementById("orderForm").addEventListener("submit", function(e){
+    e.preventDefault();
+
+    let name = document.getElementById("name").value.trim();
+    let phone = document.getElementById("phone").value.trim();
+    let food = document.getElementById("food").value;
+    let quantity = document.getElementById("quantity").value;
+    let address = document.getElementById("address").value.trim();
+    let payment = document.getElementById("payment").value;
+
+    if(!name || !phone || !food || !quantity || !address || !payment){
+        alert("Iltimos, hamma maydonni to‘ldiring!");
+        return;
+    }
+
+    let status = (payment==="Karta" && toPaid) || payment==="Naqd" ? "✅ Zakaz amalga oshdi" : "❌ Zakaz amalga oshmadi";
+
+    // Zakazni saqlash
+    let order = {name, phone, food, quantity, address, payment, status, date:new Date().toLocaleString()};
+    let orders = JSON.parse(localStorage.getItem("orders")) || [];
+    orders.push(order);
+    localStorage.setItem("orders", JSON.stringify(orders));
+
+    // Telegramga yuborish
+    let token = "BOT_TOKENINGNI_QOY";
+    let chat_id = "CHAT_IDINGNI_QOY";
+    let message = `
+🛒 Yangi Buyurtma:
+👤 ${name}
+📞 ${phone}
+🍔 ${food} x ${quantity}
+📍 ${address}
+💳 ${payment}
+${status}
+    `;
+    fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({chat_id, text: message})
+    }).catch(err=>console.log("Xatolik Telegram:", err));
+
+    alert(status);
+    this.reset();
+    cardBox.classList.add("hidden");
+    toPaid = false;
+});
+
+// Admin panel
+function adminLogin(){
+    let pass = prompt("Admin parol:");
+    if(pass==="1234"){showOrders(); document.getElementById("adminPanel").classList.remove("hidden"); document.getElementById("adminPanel").classList.add("flex");}
+    else alert("Noto‘g‘ri parol!");
+}
+
+function showOrders(){
+    let orders = JSON.parse(localStorage.getItem("orders")) || [];
+    let list = document.getElementById("ordersList");
+    list.innerHTML = "";
+    orders.forEach((o,i)=>{
+        list.innerHTML+=`
+<div class="border p-3 rounded-lg ${o.status.includes("❌")?"bg-red-100":"bg-green-100"}">
+<b>${o.name}</b> (${o.phone})<br>
+🍔 ${o.food} x ${o.quantity}<br>
+📍 ${o.address}<br>
+💳 ${o.payment}<br>
+🕒 ${o.date}<br>
+${o.status}
+<button onclick="deleteOrder(${i})" class="mt-2 bg-red-500 text-white px-3 py-1 rounded">O‘chirish</button>
+</div>`;
+    });
+}
+
+function deleteOrder(i){
+    let orders = JSON.parse(localStorage.getItem("orders")) || [];
+    orders.splice(i,1);
+    localStorage.setItem("orders",JSON.stringify(orders));
+    showOrders();
+}
+
+function closeAdmin(){
+    document.getElementById("adminPanel").classList.add("hidden");
+}
+</script>
+</body>
+</html>
